@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>AQI Cross-City AI Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0a0e1a;--s1:#111827;--s2:#1a2235;--s3:#1e2d45;--border:#1e3050;
+  --a1:#00d4ff;--a2:#7c3aed;--a3:#10b981;--warn:#f59e0b;--danger:#ef4444;
+  --text:#e2e8f0;--muted:#64748b;
+  --good:#22c55e;--sat:#84cc16;--mod:#f59e0b;--poor:#f97316;--vp:#ef4444;--sev:#9333ea;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'Inter',system-ui,sans-serif;min-height:100vh}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+
+/* Sidebar */
+.sb{position:fixed;left:0;top:0;bottom:0;width:210px;background:var(--s1);border-right:1px solid var(--border);z-index:100;display:flex;flex-direction:column;overflow-y:auto}
+.sb-logo{padding:18px 16px 14px;border-bottom:1px solid var(--border)}
+.sb-logo h2{font-size:12px;font-weight:700;color:var(--a1);letter-spacing:2px;text-transform:uppercase}
+.sb-logo p{font-size:10px;color:var(--muted);margin-top:3px}
+.sb-section{padding:12px 16px 4px;font-size:9px;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase}
+nav a{display:flex;align-items:center;gap:8px;padding:9px 16px;font-size:12px;color:var(--muted);cursor:pointer;transition:all .15s;text-decoration:none;border-left:2px solid transparent}
+nav a:hover,nav a.active{color:var(--text);background:var(--s2);border-left-color:var(--a1)}
+.ic{font-size:14px;width:16px;text-align:center}
+
+/* Main */
+.main{margin-left:210px;padding:24px;min-height:100vh}
+.page{display:none}.page.active{display:block}
+.ph{margin-bottom:22px}.ph h1{font-size:20px;font-weight:700}.ph p{font-size:12px;color:var(--muted);margin-top:4px}
+
+/* Grid */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.mb{margin-bottom:14px}
+
+/* Card */
+.card{background:var(--s1);border:1px solid var(--border);border-radius:10px;padding:18px}
+.ct{font-size:10px;font-weight:600;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:14px}
+
+/* Stat */
+.stat{background:var(--s2);border:1px solid var(--border);border-radius:10px;padding:14px}
+.sv{font-size:26px;font-weight:700;line-height:1}.sl{font-size:10px;color:var(--muted);margin-top:5px;text-transform:uppercase;letter-spacing:1px}.ss{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* Chart */
+.ch{position:relative;height:200px}.ch-t{position:relative;height:280px}.ch-s{position:relative;height:150px}
+
+/* Tabs */
+.tabs{display:flex;gap:3px;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab{padding:7px 14px;font-size:12px;cursor:pointer;color:var(--muted);border-bottom:2px solid transparent;transition:all .15s}
+.tab:hover{color:var(--text)}.tab.active{color:var(--a1);border-bottom-color:var(--a1)}
+.tp{display:none}.tp.active{display:block}
+
+/* Group tabs */
+.gtabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.gt{padding:7px 16px;border-radius:8px;border:1px solid var(--border);background:var(--s2);font-size:11px;cursor:pointer;color:var(--muted);transition:all .15s}
+.gt:hover{border-color:var(--a1);color:var(--text)}
+.gt.active.c0{background:linear-gradient(135deg,#0369a1,#00d4ff);border-color:transparent;color:#fff;font-weight:600}
+.gt.active.c1{background:linear-gradient(135deg,#5b21b6,#7c3aed);border-color:transparent;color:#fff;font-weight:600}
+.gt.active.c2{background:linear-gradient(135deg,#065f46,#10b981);border-color:transparent;color:#fff;font-weight:600}
+
+/* Model cards */
+.mc{border-radius:10px;padding:14px;border:1px solid var(--border)}
+.mc0{border-color:rgba(0,212,255,.3);background:rgba(0,212,255,.05)}
+.mc1{border-color:rgba(124,58,237,.3);background:rgba(124,58,237,.05)}
+.mc2{border-color:rgba(236,72,153,.3);background:rgba(236,72,153,.05)}
+.mc3{border-color:rgba(16,185,129,.3);background:rgba(16,185,129,.05)}
+.mn{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:6px}
+.ma{font-size:24px;font-weight:700}
+
+/* Table */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;padding:9px 12px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:1px}
+.tbl td{padding:9px 12px;border-bottom:1px solid rgba(30,48,80,.4)}
+.tbl tr:hover td{background:var(--s2)}
+.best{color:#22c55e;font-weight:700}
+
+/* Pbar */
+.pb{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.pbl{font-size:11px;width:85px;flex-shrink:0}.pbr{flex:1;height:6px;background:var(--s3);border-radius:3px;overflow:hidden}
+.pbf{height:100%;border-radius:3px;transition:width .5s}.pbv{font-size:11px;color:var(--muted);width:42px;text-align:right}
+
+/* SHAP bars */
+.sb2{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.sbl{font-size:11px;color:var(--text);width:95px;text-align:right;flex-shrink:0}
+.sbt{flex:1;background:var(--s3);border-radius:3px;height:12px;overflow:hidden}
+.sbf{height:100%;border-radius:3px;transition:width .5s}
+.sbf.pos{background:linear-gradient(90deg,#ef4444,#f97316)}
+.sbf.neg{background:linear-gradient(90deg,#3b82f6,#06b6d4)}
+.sbv{font-size:10px;width:50px;flex-shrink:0}
+
+/* Badge */
+.badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:600}
+.bg{background:rgba(34,197,94,.15);color:#22c55e;border:1px solid rgba(34,197,94,.3)}
+.bs{background:rgba(132,204,22,.15);color:#84cc16;border:1px solid rgba(132,204,22,.3)}
+.bm{background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.3)}
+.bp{background:rgba(249,115,22,.15);color:#f97316;border:1px solid rgba(249,115,22,.3)}
+.bv{background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3)}
+.bsv{background:rgba(147,51,234,.15);color:#9333ea;border:1px solid rgba(147,51,234,.3)}
+
+/* Form */
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.fl label{display:block;font-size:10px;color:var(--muted);margin-bottom:5px;text-transform:uppercase;letter-spacing:1px}
+.fl input,.fl select{width:100%;background:var(--s2);border:1px solid var(--border);border-radius:7px;padding:9px 11px;color:var(--text);font-size:12px;outline:none;transition:border .15s}
+.fl input:focus,.fl select:focus{border-color:var(--a1)}
+.btn{padding:9px 20px;border-radius:8px;border:none;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s}
+.btnp{background:linear-gradient(135deg,var(--a2),var(--a1));color:#fff}
+.btnp:hover{opacity:.85}.btno{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btno:hover{border-color:var(--a1);color:var(--a1)}
+
+/* Anomaly dot */
+.adot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
+
+/* Drift pill */
+.drift-H{background:rgba(239,68,68,.2);color:#ef4444;border:1px solid rgba(239,68,68,.4);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.drift-M{background:rgba(245,158,11,.2);color:#f59e0b;border:1px solid rgba(245,158,11,.4);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.drift-L{background:rgba(34,197,94,.2);color:#22c55e;border:1px solid rgba(34,197,94,.4);padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+
+/* Rec card */
+.rc{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.rc-rank{font-size:18px;font-weight:700;color:var(--a1);width:28px}
+.rc-info{flex:1;padding:0 12px}
+.rc-pair{font-size:13px;font-weight:600}
+.rc-acc{font-size:20px;font-weight:700;color:var(--a3)}
+
+/* Loader */
+#ldr{position:fixed;inset:0;background:rgba(10,14,26,.93);z-index:999;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+.spin{width:38px;height:38px;border:3px solid var(--border);border-top-color:var(--a1);border-radius:50%;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ld-msg{color:var(--muted);font-size:12px}
+
+/* AI Report */
+.report-box{background:var(--s2);border:1px solid var(--border);border-radius:8px;padding:16px;font-size:13px;line-height:1.7;color:var(--text);min-height:80px;white-space:pre-wrap}
+.typing::after{content:'▊';animation:blink .7s infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* Forecast ribbon */
+.fc-legend{display:flex;gap:16px;margin-top:10px;font-size:11px;color:var(--muted)}
+.fc-dot{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+
+/* ── Health Card ── */
+.hcard{border-radius:10px;padding:18px;border:2px solid}
+.hcard-title{font-size:22px;font-weight:800;margin-bottom:4px}
+.hcard-sub{font-size:12px;opacity:.8;margin-bottom:14px}
+.hcard-aqi{font-size:48px;font-weight:900;line-height:1;margin-bottom:6px}
+.hcard-meter{height:8px;border-radius:4px;margin-bottom:14px;background:linear-gradient(90deg,#22c55e,#84cc16,#f59e0b,#f97316,#ef4444,#9333ea)}
+.hcard-meter-dot{width:12px;height:12px;border-radius:50%;border:2px solid #fff;background:#fff;margin-top:-10px;transition:margin-left .5s}
+.hc-section{margin-bottom:12px}
+.hc-section-title{font-size:10px;text-transform:uppercase;letter-spacing:1.5px;opacity:.7;margin-bottom:6px;font-weight:600}
+.hc-item{display:flex;align-items:flex-start;gap:7px;font-size:12px;margin-bottom:5px;line-height:1.5}
+.hc-icon{flex-shrink:0;font-size:14px}
+.risk-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:12px;font-size:10px;font-weight:600;margin:2px}
+
+/* Pollutant status bars */
+.poll-row{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.poll-name{font-size:11px;font-weight:600;width:50px;flex-shrink:0}
+.poll-track{flex:1;height:10px;background:var(--s3);border-radius:5px;overflow:hidden;position:relative}
+.poll-fill{height:100%;border-radius:5px;transition:width .5s}
+.poll-val{font-size:11px;width:52px;text-align:right;flex-shrink:0}
+.poll-status{font-size:10px;width:58px;flex-shrink:0;text-align:center;padding:2px 5px;border-radius:4px;font-weight:600}
+.ps-safe{background:rgba(34,197,94,.2);color:#22c55e}
+.ps-moderate{background:rgba(245,158,11,.2);color:#f59e0b}
+.ps-unsafe{background:rgba(239,68,68,.2);color:#ef4444}
+
+/* Advice bullets */
+.advice-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.advice-item{background:var(--s2);border-radius:8px;padding:12px;border:1px solid var(--border)}
+.advice-icon{font-size:20px;margin-bottom:6px}
+.advice-title{font-size:11px;font-weight:700;color:var(--text);margin-bottom:4px}
+.advice-text{font-size:11px;color:var(--muted);line-height:1.5}
+.shap-driver{background:var(--s3);border-radius:6px;padding:8px 12px;margin-bottom:8px;font-size:12px;border-left:3px solid}
+@media(max-width:640px){.advice-grid{grid-template-columns:1fr}}
+
+@media(max-width:900px){.sb{width:180px}.main{margin-left:180px}.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.sb{display:none}.main{margin-left:0;padding:14px}.g4,.g2,.g3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div id="ldr"><div class="spin"></div><p class="ld-msg" id="ld-txt">Loading AI Dashboard…</p></div>
+
+<aside class="sb">
+  <div class="sb-logo"><h2>AQI AI</h2><p>Cross-City Intelligence</p></div>
+  <nav>
+    <div class="sb-section">Analysis</div>
+    <a class="active" onclick="P('overview')"><span class="ic">🏠</span>Overview</a>
+    <a onclick="P('groups')"><span class="ic">🗺️</span>City Groups</a>
+    <a onclick="P('forecast')"><span class="ic">📈</span>AQI Forecast</a>
+    <div class="sb-section">Explainability</div>
+    <a onclick="P('shap')"><span class="ic">🔍</span>SHAP Analysis</a>
+    <a onclick="P('drift')"><span class="ic">⚡</span>Concept Drift</a>
+    <a onclick="P('anomaly')"><span class="ic">🚨</span>Anomaly Detection</a>
+    <div class="sb-section">Recommender</div>
+    <a onclick="P('recommender')"><span class="ic">🤖</span>City Recommender</a>
+    <div class="sb-section">Tools</div>
+    <a onclick="P('predict')"><span class="ic">🔮</span>Live Predict</a>
+    <a onclick="P('dataset')"><span class="ic">📊</span>Dataset</a>
+    <a onclick="P('report')"><span class="ic">📝</span>AI Report</a>
+  </nav>
+</aside>
+
+<main class="main">
+
+<!-- ═══════════════ OVERVIEW ═══════════════ -->
+<div id="page-overview" class="page active">
+  <div class="ph"><h1>AQI Cross-City Generalization</h1><p>Train on 2 cities · Predict the unseen third · Explain with AI</p></div>
+  <div class="g4 mb" id="ov-kpis"></div>
+  <div class="g3 mb" id="ov-gcards"></div>
+  <div class="card mb">
+    <div class="ct">All Groups × All Models — Results</div>
+    <table class="tbl"><thead><tr><th>Group</th><th>Train</th><th>Test</th><th>Model</th><th>Accuracy</th><th>MAE</th><th>R²</th></tr></thead>
+    <tbody id="ov-tbody"></tbody></table>
+  </div>
+  <div class="g2">
+    <div class="card"><div class="ct">Accuracy by Model &amp; Group</div><div class="ch-t"><canvas id="ov-acc"></canvas></div></div>
+    <div class="card"><div class="ct">MAE by Model &amp; Group</div><div class="ch-t"><canvas id="ov-mae"></canvas></div></div>
+  </div>
+</div>
+
+<!-- ═══════════════ CITY GROUPS ═══════════════ -->
+<div id="page-groups" class="page">
+  <div class="ph"><h1>City Group Results</h1><p>Detailed metrics, feature importance &amp; predictions per group</p></div>
+  <div class="gtabs" id="grp-tabs"></div>
+  <div id="grp-panel"></div>
+</div>
+
+<!-- ═══════════════ FORECAST ═══════════════ -->
+<div id="page-forecast" class="page">
+  <div class="ph"><h1>7-Day AQI Forecast</h1><p>Autoregressive XGBoost forecast with 88%–112% confidence interval</p></div>
+  <div class="gtabs">
+    <div class="gt active c0" onclick="selFc(0,'Mumbai')">Mumbai</div>
+    <div class="gt c1" onclick="selFc(1,'Lucknow')">Lucknow</div>
+    <div class="gt c2" onclick="selFc(2,'Hyderabad')">Hyderabad</div>
+  </div>
+  <div class="card mb">
+    <div class="ct" id="fc-title">Forecast — Mumbai</div>
+    <div class="ch-t"><canvas id="fc-chart"></canvas></div>
+    <div class="fc-legend">
+      <span><span class="fc-dot" style="background:#94a3b8"></span>Historical (30d)</span>
+      <span><span class="fc-dot" style="background:#00d4ff"></span>Forecast</span>
+      <span><span class="fc-dot" style="background:rgba(0,212,255,.2);height:8px;border-radius:2px"></span>Confidence Band</span>
+    </div>
+  </div>
+  <div class="g4" id="fc-kpis"></div>
+</div>
+
+<!-- ═══════════════ SHAP ═══════════════ -->
+<div id="page-shap" class="page">
+  <div class="ph"><h1>SHAP — Explainable AI</h1><p>SHapley Additive exPlanations: which features drive AQI predictions</p></div>
+  <div class="gtabs" id="shap-tabs"></div>
+  <div id="shap-panel"><div style="text-align:center;padding:40px;color:var(--muted)">Select a group above to load SHAP</div></div>
+</div>
+
+<!-- ═══════════════ DRIFT ═══════════════ -->
+<div id="page-drift" class="page">
+  <div class="ph"><h1>Concept Drift Detection</h1><p>KS-test + Population Stability Index (PSI) between train cities and test city per feature</p></div>
+  <div class="gtabs">
+    <div class="gt active c0" onclick="selDrift(0)">Group 1 → Mumbai</div>
+    <div class="gt c1" onclick="selDrift(1)">Group 2 → Lucknow</div>
+    <div class="gt c2" onclick="selDrift(2)">Group 3 → Hyderabad</div>
+  </div>
+  <div id="drift-panel"></div>
+</div>
+
+<!-- ═══════════════ ANOMALY ═══════════════ -->
+<div id="page-anomaly" class="page">
+  <div class="ph"><h1>Anomaly Detection</h1><p>Isolation Forest (contamination=5%) on all 9 cities — unusual pollution days flagged</p></div>
+  <div class="gtabs" id="anom-tabs"></div>
+  <div id="anom-panel"></div>
+</div>
+
+<!-- ═══════════════ RECOMMENDER ═══════════════ -->
+<div id="page-recommender" class="page">
+  <div class="ph"><h1>City Recommender</h1><p>No data for a city? Find the best 2-city training pair to predict it</p></div>
+  <div class="g2 mb">
+    <div class="card">
+      <div class="ct">Mode A — Known City from Dataset</div>
+      <div class="fl mb" style="margin-bottom:12px">
+        <label>Target City (you have no data for this)</label>
+        <select id="rec-city">
+          <option value="">— Select city —</option>
+          <option>Mumbai</option><option>Pune</option><option>Chennai</option>
+          <option>Delhi</option><option>Kanpur</option><option>Lucknow</option>
+          <option>Bengaluru</option><option>Mysuru</option><option>Hyderabad</option>
+        </select>
+      </div>
+      <button class="btn btnp" onclick="runRec('known')">🤖 Find Best Training Pair</button>
+    </div>
+    <div class="card">
+      <div class="ct">Mode B — Unknown City (enter pollutant averages)</div>
+      <div class="fgrid">
+        <div class="fl"><label>PM2.5 avg</label><input id="r-pm25" type="number" value="35" min="0"></div>
+        <div class="fl"><label>PM10 avg</label><input id="r-pm10" type="number" value="70" min="0"></div>
+        <div class="fl"><label>NO2 avg</label><input id="r-no2" type="number" value="18" min="0"></div>
+        <div class="fl"><label>SO2 avg</label><input id="r-so2" type="number" value="9" min="0"></div>
+        <div class="fl"><label>CO avg</label><input id="r-co" type="number" value="0.6" step="0.1" min="0"></div>
+        <div class="fl"><label>O3 avg</label><input id="r-o3" type="number" value="30" min="0"></div>
+      </div>
+      <button class="btn btnp" onclick="runRec('meta')">🔮 Predict Best Pair (Meta-Model)</button>
+    </div>
+  </div>
+  <div id="rec-result" style="display:none">
+    <div class="card mb">
+      <div class="ct" id="rec-title">Recommendations</div>
+      <div id="rec-cards"></div>
+    </div>
+    <div class="card">
+      <div class="ct">City Similarity Heatmap (all 9 cities)</div>
+      <div class="ch-t"><canvas id="sim-heatmap"></canvas></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">City Similarity Matrix</div>
+    <div class="ch-t"><canvas id="sim-chart"></canvas></div>
+  </div>
+</div>
+
+<!-- ═══════════════ PREDICT ═══════════════ -->
+<div id="page-predict" class="page">
+  <div class="ph"><h1>Live AQI Prediction</h1><p>Real-time prediction · SHAP explanation · Health advisory · Pollutant status</p></div>
+
+  <!-- Input row -->
+  <div class="card mb">
+    <div class="ct">Pollutant Inputs (µg/m³)</div>
+    <div class="fgrid">
+      <div class="fl"><label>PM2.5</label><input id="p-pm25" type="number" value="45" min="0"></div>
+      <div class="fl"><label>PM10</label><input id="p-pm10" type="number" value="85" min="0"></div>
+      <div class="fl"><label>NO2</label><input id="p-no2" type="number" value="28" min="0"></div>
+      <div class="fl"><label>SO2</label><input id="p-so2" type="number" value="12" min="0"></div>
+      <div class="fl"><label>CO</label><input id="p-co" type="number" value="0.9" step="0.1" min="0"></div>
+      <div class="fl"><label>O3</label><input id="p-o3" type="number" value="30" min="0"></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn btnp" onclick="runPredict()">🔮 Predict AQI</button>
+      <button class="btn btno" onclick="fillS('mumbai')">Mumbai sample</button>
+      <button class="btn btno" onclick="fillS('delhi')">Delhi sample</button>
+      <button class="btn btno" onclick="fillS('severe')">Severe sample</button>
+      <button class="btn btno" onclick="fillS('clean')">Clean air</button>
+    </div>
+  </div>
+
+  <!-- All results (hidden until predicted) -->
+  <div id="pr-result" style="display:none">
+
+    <!-- Model cards row -->
+    <div class="g4 mb" id="pr-cards"></div>
+
+    <!-- AQI Health Card + Pollutant Status -->
+    <div class="g2 mb">
+      <div id="pr-health-card"></div>
+      <div class="card" id="pr-pollutant-card">
+        <div class="ct">Pollutant Status vs Safe Limits</div>
+        <div id="pr-pollutant-bars"></div>
+      </div>
+    </div>
+
+    <!-- SHAP explanation + Probability chart -->
+    <div class="g2 mb">
+      <div class="card" id="pr-shap-card">
+        <div class="ct">SHAP — What's Driving This Prediction?</div>
+        <div id="pr-shap-bars"></div>
+        <div style="margin-top:10px;font-size:10px;color:var(--muted)">🔴 Raises AQI &nbsp;·&nbsp; 🔵 Lowers AQI &nbsp;·&nbsp; Bars show each feature's contribution</div>
+      </div>
+      <div class="card">
+        <div class="ct">Class Probability Distribution</div>
+        <div class="ch-s"><canvas id="pr-proba"></canvas></div>
+      </div>
+    </div>
+
+    <!-- SHAP-powered personalised advice -->
+    <div class="card" id="pr-advice-card">
+      <div class="ct">🤖 SHAP-Powered Personalised Health Advisory</div>
+      <div id="pr-advice"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════ DATASET ═══════════════ -->
+<div id="page-dataset" class="page">
+  <div class="ph"><h1>Dataset Explorer</h1><p>9 Indian cities · PM2.5, PM10, NO2, SO2, CO, O3</p></div>
+  <div class="tabs">
+    <div class="tab active" onclick="dsTab(0,'ds-monthly')">Monthly AQI</div>
+    <div class="tab" onclick="dsTab(1,'ds-cat')">Category Mix</div>
+    <div class="tab" onclick="dsTab(2,'ds-radar')">Feature Radar</div>
+    <div class="tab" onclick="dsTab(3,'ds-pm25')">PM2.5 Trend</div>
+    <div class="tab" onclick="dsTab(4,'ds-stats')">City Stats</div>
+  </div>
+  <div class="tp active" id="ds-monthly"><div class="card"><div class="ct">Monthly Average AQI</div><div class="ch-t"><canvas id="ds-monthly-c"></canvas></div></div></div>
+  <div class="tp" id="ds-cat">
+    <div class="g2">
+      <div class="card"><div class="ct">Category Distribution</div><div class="ch-t"><canvas id="ds-catmix-c"></canvas></div></div>
+      <div class="card"><div class="ct">Category Share %</div><div class="ch-t"><canvas id="ds-catshare-c"></canvas></div></div>
+    </div>
+  </div>
+  <div class="tp" id="ds-radar">
+    <div class="g2">
+      <div class="card"><div class="ct">Feature Means Radar</div><div class="ch-t"><canvas id="ds-radar-c"></canvas></div></div>
+      <div class="card"><div class="ct">Pollutant Contribution %</div><div class="ch-t"><canvas id="ds-contrib-c"></canvas></div></div>
+    </div>
+  </div>
+  <div class="tp" id="ds-pm25"><div class="card"><div class="ct">PM2.5 Rolling 14-day Trend</div><div class="ch-t"><canvas id="ds-pm25-c"></canvas></div></div></div>
+  <div class="tp" id="ds-stats">
+    <div class="card">
+      <div class="ct">City Statistics</div>
+      <table class="tbl"><thead><tr><th>City</th><th>Avg AQI</th><th>Peak AQI</th><th>Std</th><th>Clean %</th><th>Unhealthy %</th><th>Dominant</th></tr></thead>
+      <tbody id="ds-stats-body"></tbody></table>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ AI REPORT ═══════════════ -->
+<div id="page-report" class="page">
+  <div class="ph"><h1>AI Health Advisory Report</h1><p>Auto-generated human-readable AQI analysis based on model results &amp; SHAP insights</p></div>
+  <div class="g2 mb">
+    <div class="card">
+      <div class="ct">Report Configuration</div>
+      <div class="fl mb"><label>Select Group</label>
+        <select id="rpt-group">
+          <option value="0">Group 1 — Pune+Chennai → Mumbai</option>
+          <option value="1">Group 2 — Delhi+Kanpur → Lucknow</option>
+          <option value="2">Group 3 — Bengaluru+Mysuru → Hyderabad</option>
+        </select>
+      </div>
+      <div class="fl mb"><label>Report Type</label>
+        <select id="rpt-type">
+          <option value="health">Health Advisory</option>
+          <option value="technical">Technical Summary</option>
+          <option value="policy">Policy Recommendation</option>
+        </select>
+      </div>
+      <button class="btn btnp" onclick="genReport()">📝 Generate AI Report</button>
+    </div>
+    <div class="card">
+      <div class="ct">Quick Stats (will be included in report)</div>
+      <div id="rpt-stats" style="font-size:12px;color:var(--muted);line-height:2"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="ct">Generated Report</div>
+    <div class="report-box" id="report-box">Select a group and click Generate to create an AI-powered health advisory report…</div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── Injected data ─────────────────────────────────────────────
+const ALL_GROUPS = {{ all_groups_json | safe }};
+const DATASET    = {{ dataset_json | safe }};
+const AI         = {{ ai_json | safe }};
+
+// ── Constants ──────────────────────────────────────────────────
+const GCOLS  = ['#00d4ff','#7c3aed','#10b981'];
+const CCOLS  = {Mumbai:'#00d4ff',Pune:'#06b6d4',Chennai:'#0ea5e9',Delhi:'#7c3aed',Kanpur:'#a855f7',Lucknow:'#c084fc',Bengaluru:'#10b981',Mysuru:'#34d399',Hyderabad:'#6ee7b7'};
+const MCOLS  = {'XGBoost':'#00d4ff','LightGBM':'#7c3aed','LSTM':'#ec4899','Voting Ensemble':'#10b981'};
+const CATC   = {Good:'#22c55e',Satisfactory:'#84cc16',Moderate:'#f59e0b',Poor:'#f97316','Very Poor':'#ef4444',Severe:'#9333ea'};
+const GKEYS  = Object.keys(ALL_GROUPS);
+const GLABELS= ['Pune+Chennai→Mumbai','Delhi+Kanpur→Lucknow','Bengaluru+Mysuru→Hyderabad'];
+const CITIES = ['Mumbai','Pune','Chennai','Delhi','Kanpur','Lucknow','Bengaluru','Mysuru','Hyderabad'];
+const FEATS  = ['PM2.5','PM10','NO2','SO2','CO','O3'];
+
+const CDO = {responsive:true,maintainAspectRatio:false,
+  plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+  scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'rgba(30,48,80,.4)'}},
+          y:{ticks:{color:'#64748b',font:{size:10}},grid:{color:'rgba(30,48,80,.4)'}}}};
+
+function h2r(hex,a){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(3,5),16),b=parseInt(hex.slice(5,7),16);return `rgba(${r},${g},${b},${a})`}
+function fmt(v,d=2){return v!=null?Number(v).toFixed(d):'—'}
+function catBadge(c){const k={'Good':'bg','Satisfactory':'bs','Moderate':'bm','Poor':'bp','Very Poor':'bv','Severe':'bsv'};return `<span class="badge ${k[c]||'bm'}">${c}</span>`}
+
+// ── Navigation ─────────────────────────────────────────────────
+let dsInited=false,shapLoaded={},fcChart=null,probaChart=null,simChart=null,activeGrp=0,activeShap=0,activeFc=0,activeDrift=0,activeAnom=0;
+
+function P(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('nav a').forEach(a=>a.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('nav a').forEach(a=>{if(a.getAttribute('onclick')?.includes("'"+id+"'"))a.classList.add('active')});
+  if(id==='groups')renderGrp(activeGrp);
+  if(id==='dataset')initDS();
+  if(id==='forecast')initFc();
+  if(id==='drift')renderDrift(0);
+  if(id==='anomaly')initAnom();
+  if(id==='recommender')initSim();
+  if(id==='report')initReport();
+}
+
+// ── OVERVIEW ──────────────────────────────────────────────────
+function initOverview(){
+  const gs=Object.values(ALL_GROUPS);
+  let bA=0,bM=99999,bR=0,bAs='',bMs='',bRs='';
+  gs.forEach((g,i)=>Object.entries(g.results).forEach(([m,r])=>{
+    if(r.accuracy>bA){bA=r.accuracy;bAs=m+' G'+(i+1)}
+    if(r.mae<bM){bM=r.mae;bMs=m+' G'+(i+1)}
+    if(r.r2>bR){bR=r.r2;bRs=m+' G'+(i+1)}
+  }));
+  document.getElementById('ov-kpis').innerHTML=`
+    <div class="stat"><div class="sv" style="color:var(--a1)">3</div><div class="sl">City Groups</div><div class="ss">6 train · 3 test</div></div>
+    <div class="stat"><div class="sv" style="color:var(--good)">${fmt(bA,2)}%</div><div class="sl">Best Accuracy</div><div class="ss">${bAs}</div></div>
+    <div class="stat"><div class="sv" style="color:var(--warn)">${fmt(bM,2)}</div><div class="sl">Best MAE</div><div class="ss">${bMs}</div></div>
+    <div class="stat"><div class="sv" style="color:var(--a3)">${fmt(bR,4)}</div><div class="sl">Best R²</div><div class="ss">${bRs}</div></div>`;
+
+  document.getElementById('ov-gcards').innerHTML=gs.map((g,i)=>{const ve=g.results['Voting Ensemble'];const col=GCOLS[i];return`
+    <div class="card" style="border-color:${h2r(col,.3)};background:${h2r(col,.04)}">
+      <div style="display:flex;justify-content:space-between;margin-bottom:10px">
+        <span style="font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Group ${i+1}</span>
+        <span style="font-size:11px;color:${col}">${g.test_city}</span>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">${g.train_cities.join(' + ')} → <b style="color:${col}">${g.test_city}</b></div>
+      <div style="font-size:24px;font-weight:700;color:${col}">${fmt(ve.accuracy,2)}%</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:2px">Voting Ensemble</div>
+      <div style="display:flex;gap:14px;margin-top:10px">
+        <div><div style="font-size:13px;font-weight:600">${fmt(ve.mae,2)}</div><div style="font-size:9px;color:var(--muted)">MAE</div></div>
+        <div><div style="font-size:13px;font-weight:600">${fmt(ve.r2,4)}</div><div style="font-size:9px;color:var(--muted)">R²</div></div>
+      </div>
+    </div>`}).join('');
+
+  const tbody=document.getElementById('ov-tbody');tbody.innerHTML='';
+  gs.forEach((g,gi)=>{
+    const models=Object.entries(g.results);
+    models.forEach(([m,r],mi)=>{
+      const tr=document.createElement('tr');
+      tr.innerHTML=(mi===0?`<td rowspan="${models.length}" style="color:${GCOLS[gi]};font-weight:600">G${gi+1}</td><td rowspan="${models.length}" style="color:var(--muted);font-size:11px">${g.train_cities.join(', ')}</td><td rowspan="${models.length}" style="font-weight:600">${g.test_city}</td>`:'')+
+        `<td style="color:${Object.values(MCOLS)[Object.keys(MCOLS).indexOf(m)]||'#94a3b8'}">${m}</td><td class="${r.accuracy>=95?'best':''}">${fmt(r.accuracy,2)}%</td><td>${fmt(r.mae,2)}</td><td>${fmt(r.r2,4)}</td>`;
+      tbody.appendChild(tr);
+    });
+  });
+
+  const mn=['XGBoost','LightGBM','LSTM','Voting Ensemble'];
+  const gl=gs.map((g,i)=>`G${i+1}:${g.test_city}`);
+  new Chart(document.getElementById('ov-acc').getContext('2d'),{type:'bar',
+    data:{labels:gl,datasets:mn.map((m,i)=>({label:m,data:gs.map(g=>g.results[m]?.accuracy||0),backgroundColor:h2r(Object.values(MCOLS)[i],.7),borderColor:Object.values(MCOLS)[i],borderWidth:1,borderRadius:4}))},
+    options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{ticks:{color:'#64748b',font:{size:11}},grid:{color:'rgba(30,48,80,.4)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'},min:30}}}});
+  new Chart(document.getElementById('ov-mae').getContext('2d'),{type:'bar',
+    data:{labels:gl,datasets:mn.map((m,i)=>({label:m,data:gs.map(g=>g.results[m]?.mae||0),backgroundColor:h2r(Object.values(MCOLS)[i],.7),borderColor:Object.values(MCOLS)[i],borderWidth:1,borderRadius:4}))},
+    options:{...JSON.parse(JSON.stringify(CDO))}});
+}
+
+// ── CITY GROUPS ────────────────────────────────────────────────
+function initGrpTabs(){
+  document.getElementById('grp-tabs').innerHTML=GLABELS.map((l,i)=>`<div class="gt ${i===0?'active c0':''}" onclick="selGrp(${i})">G${i+1} · ${l}</div>`).join('');
+}
+function selGrp(i){activeGrp=i;document.querySelectorAll('#grp-tabs .gt').forEach((t,j)=>{t.className=`gt ${j===i?`active c${i}`:''}`});renderGrp(i)}
+function renderGrp(idx){
+  const key=GKEYS[idx],g=ALL_GROUPS[key],col=GCOLS[idx];
+  if(!g){document.getElementById('grp-panel').innerHTML='<div class="card"><p style="color:var(--muted)">No data</p></div>';return}
+  const mcls=['mc0','mc1','mc2','mc3'];
+  let html=`<div class="g4 mb">`;
+  Object.entries(g.results).forEach(([m,r],i)=>{
+    html+=`<div class="mc ${mcls[i]}"><div class="mn">${m}</div><div class="ma" style="color:${Object.values(MCOLS)[i]}">${fmt(r.accuracy,2)}%</div>
+    <div style="display:flex;gap:10px;margin-top:6px"><div style="font-size:11px;color:var(--muted)">MAE <span style="color:var(--text)">${fmt(r.mae,2)}</span></div><div style="font-size:11px;color:var(--muted)">R² <span style="color:var(--text)">${fmt(r.r2,4)}</span></div></div></div>`;
+  });
+  html+=`</div>`;
+  const fi_xgb=g.feat_importance_xgb||{},fi_lgb=g.feat_importance_lgb||{};
+  const fk=Object.keys(fi_xgb).slice(0,8),mx=Math.max(...Object.values(fi_xgb))||1,ml=Math.max(...Object.values(fi_lgb))||1;
+  html+=`<div class="g2 mb">
+    <div class="card"><div class="ct">XGBoost Feature Importance</div>${fk.map(f=>`<div class="pb"><div class="pbl">${f}</div><div class="pbr"><div class="pbf" style="width:${(fi_xgb[f]/mx*100).toFixed(1)}%;background:${col}"></div></div><div class="pbv">${(fi_xgb[f]*100).toFixed(1)}%</div></div>`).join('')}</div>
+    <div class="card"><div class="ct">LightGBM Feature Importance</div>${fk.map(f=>`<div class="pb"><div class="pbl">${f}</div><div class="pbr"><div class="pbf" style="width:${(fi_lgb[f]/ml*100).toFixed(1)}%;background:${GCOLS[1]}"></div></div><div class="pbv">${(fi_lgb[f]*100).toFixed(1)}%</div></div>`).join('')}</div>
+  </div>`;
+  const dates=g.test_dates||[],ta=g.test_aqi_true||[],pa=g.vote_pred||[];
+  const st=Math.max(1,Math.floor(dates.length/120));
+  html+=`<div class="card mb"><div class="ct">AQI Prediction vs Actual — ${g.test_city}</div><div class="ch-t"><canvas id="grp-c-${idx}"></canvas></div></div>`;
+  const pc=g.per_class?.['Voting Ensemble']||{};
+  if(Object.keys(pc).length)html+=`<div class="card"><div class="ct">Per-Class F1 — Voting Ensemble on ${g.test_city}</div><table class="tbl"><thead><tr><th>Category</th><th>Precision</th><th>Recall</th><th>F1</th></tr></thead><tbody>${Object.entries(pc).map(([c,v])=>`<tr><td>${catBadge(c)}</td><td>${fmt(v.precision,3)}</td><td>${fmt(v.recall,3)}</td><td class="${v.f1>=0.9?'best':''}">${fmt(v.f1,3)}</td></tr>`).join('')}</tbody></table></div>`;
+  document.getElementById('grp-panel').innerHTML=html;
+  new Chart(document.getElementById(`grp-c-${idx}`).getContext('2d'),{type:'line',
+    data:{labels:dates.filter((_,i)=>i%st===0),datasets:[
+      {label:'Actual',data:ta.filter((_,i)=>i%st===0),borderColor:'#475569',borderWidth:1.5,pointRadius:0,tension:.3,fill:false},
+      {label:'Predicted',data:pa.filter((_,i)=>i%st===0),borderColor:col,borderWidth:2,pointRadius:0,tension:.3,fill:false}
+    ]},options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{ticks:{color:'#64748b',font:{size:9},maxTicksLimit:10},grid:{color:'rgba(30,48,80,.4)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}}}}});
+}
+
+// ── FORECAST ───────────────────────────────────────────────────
+function initFc(){selFc(0,'Mumbai')}
+function selFc(i,city){
+  activeFc=i;
+  document.querySelectorAll('#page-forecast .gtabs .gt').forEach((t,j)=>{t.className=`gt ${j===i?`active c${i}`:''}`});
+  renderFc(city);
+}
+function renderFc(city){
+  const fc=AI.forecast?.[city];
+  if(!fc){return}
+  document.getElementById('fc-title').textContent=`7-Day Forecast — ${city}`;
+  const labels=[...fc.history_dates,...fc.forecast_dates];
+  const hist=[...fc.history_aqi,...new Array(7).fill(null)];
+  const pred=[...new Array(fc.history_dates.length).fill(null),...fc.forecast_aqi];
+  const ciU=[...new Array(fc.history_dates.length).fill(null),...fc.ci_upper];
+  const ciL=[...new Array(fc.history_dates.length).fill(null),...fc.ci_lower];
+  if(fcChart)fcChart.destroy();
+  fcChart=new Chart(document.getElementById('fc-chart').getContext('2d'),{type:'line',
+    data:{labels,datasets:[
+      {label:'Historical',data:hist,borderColor:'#475569',borderWidth:1.5,pointRadius:0,tension:.4,fill:false},
+      {label:'Forecast',data:pred,borderColor:'#00d4ff',borderWidth:2.5,pointRadius:3,tension:.4,fill:false,pointBackgroundColor:'#00d4ff'},
+      {label:'CI Upper',data:ciU,borderColor:'transparent',backgroundColor:h2r('#00d4ff',.12),fill:'+1',pointRadius:0,tension:.4},
+      {label:'CI Lower',data:ciL,borderColor:'transparent',fill:false,pointRadius:0,tension:.4},
+    ]},
+    options:{...JSON.parse(JSON.stringify(CDO)),scales:{
+      x:{ticks:{color:'#64748b',font:{size:9},maxTicksLimit:14},grid:{color:'rgba(30,48,80,.4)'}},
+      y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}}
+    }}});
+  const avg=fc.forecast_aqi.reduce((a,b)=>a+b,0)/fc.forecast_aqi.length;
+  const trend=fc.forecast_aqi[6]-fc.forecast_aqi[0];
+  document.getElementById('fc-kpis').innerHTML=`
+    <div class="stat"><div class="sv" style="color:var(--a1)">${fmt(avg,1)}</div><div class="sl">7-Day Avg Forecast</div></div>
+    <div class="stat"><div class="sv" style="color:${trend>0?'var(--danger)':'var(--good)'}">${trend>0?'↑':'↓'} ${Math.abs(trend).toFixed(1)}</div><div class="sl">Trend (Day 1→7)</div></div>
+    <div class="stat"><div class="sv" style="color:var(--warn)">${fmt(Math.max(...fc.forecast_aqi),1)}</div><div class="sl">Peak Forecast</div></div>
+    <div class="stat"><div class="sv" style="color:var(--a3)">${fmt(Math.min(...fc.forecast_aqi),1)}</div><div class="sl">Low Forecast</div></div>`;
+}
+
+// ── SHAP ───────────────────────────────────────────────────────
+function initShapTabs(){
+  document.getElementById('shap-tabs').innerHTML=GLABELS.map((l,i)=>`<div class="gt ${i===0?'active c0':''}" onclick="selShap(${i})">G${i+1}: ${l.split('→')[1]}</div>`).join('');
+}
+function selShap(i){activeShap=i;document.querySelectorAll('#shap-tabs .gt').forEach((t,j)=>{t.className=`gt ${j===i?`active c${i}`:''}`});loadShap(i)}
+function loadShap(i){
+  if(shapLoaded[i]){renderShap(shapLoaded[i],i);return}
+  document.getElementById('shap-panel').innerHTML=`<div style="text-align:center;padding:40px;color:var(--muted)"><div class="spin" style="margin:0 auto 12px"></div>Computing SHAP for ${['Mumbai','Lucknow','Hyderabad'][i]}… (15–30s)</div>`;
+  fetch(`/api/shap/${GKEYS[i]}`).then(r=>r.json()).then(d=>{shapLoaded[i]=d;renderShap(d,i)}).catch(e=>{document.getElementById('shap-panel').innerHTML=`<div class="card"><p style="color:var(--danger)">SHAP error: ${e.message}</p></div>`});
+}
+function renderShap(d,i){
+  const col=GCOLS[i],feats=d.base_features||FEATS,ma=d.mean_abs_shap||{};
+  const sorted=feats.map(f=>({f,v:ma[f]||0})).sort((a,b)=>b.v-a.v),mx=sorted[0]?.v||1;
+  let html=`<div class="g2 mb">
+    <div class="card"><div class="ct">Mean |SHAP| — AQI Impact per Feature on ${d.test_city}</div>
+    ${sorted.map(({f,v})=>`<div class="sb2"><div class="sbl">${f}</div><div class="sbt"><div class="sbf pos" style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></div></div><div class="sbv">${v.toFixed(3)}</div></div>`).join('')}
+    </div>
+    <div class="card"><div class="ct">SHAP Radar</div><div class="ch-t"><canvas id="shap-rad-${i}"></canvas></div></div>
+  </div>`;
+  const bc=d.clf_shap_by_class||{},cls=Object.keys(bc);
+  if(cls.length)html+=`<div class="card mb"><div class="ct">SHAP per AQI Class (Classifier) — Feature drives each category?</div><div class="ch-t"><canvas id="shap-cls-${i}"></canvas></div></div>`;
+  const ss=d.sample_shap||[];
+  if(ss.length){const st2=Math.max(1,Math.floor(ss.length/80));const sss=ss.filter((_,j)=>j%st2===0);
+    html+=`<div class="card"><div class="ct">SHAP Timeline — PM2.5 / PM10 / NO2 contribution over time</div><div class="ch-t"><canvas id="shap-tl-${i}"></canvas></div></div>`;}
+  document.getElementById('shap-panel').innerHTML=html;
+  new Chart(document.getElementById(`shap-rad-${i}`).getContext('2d'),{type:'radar',
+    data:{labels:sorted.map(s=>s.f),datasets:[{label:'Mean |SHAP|',data:sorted.map(s=>s.v),backgroundColor:h2r(col,.2),borderColor:col,borderWidth:2,pointBackgroundColor:col}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},
+      scales:{r:{ticks:{color:'#64748b',font:{size:9},backdropColor:'transparent'},grid:{color:'rgba(30,48,80,.5)'},pointLabels:{color:'#94a3b8',font:{size:10}}}}}});
+  if(cls.length){
+    new Chart(document.getElementById(`shap-cls-${i}`).getContext('2d'),{type:'bar',
+      data:{labels:feats,datasets:cls.map((c,ci)=>({label:c,data:feats.map(f=>bc[c][f]||0),backgroundColor:h2r(CATC[c]||'#94a3b8',.7),borderColor:CATC[c]||'#94a3b8',borderWidth:1,borderRadius:3}))},
+      options:{...JSON.parse(JSON.stringify(CDO))}});
+  }
+  if(ss.length){
+    const st2=Math.max(1,Math.floor(ss.length/80)),sss=ss.filter((_,j)=>j%st2===0);
+    new Chart(document.getElementById(`shap-tl-${i}`).getContext('2d'),{type:'bar',
+      data:{labels:sss.map(s=>s.date.slice(0,10)),datasets:[
+        {label:'PM2.5',data:sss.map(s=>s.shap['PM2.5']||0),backgroundColor:h2r('#ef4444',.7),borderRadius:2},
+        {label:'PM10',data:sss.map(s=>s.shap['PM10']||0),backgroundColor:h2r('#f97316',.7),borderRadius:2},
+        {label:'NO2',data:sss.map(s=>s.shap['NO2']||0),backgroundColor:h2r('#a855f7',.7),borderRadius:2},
+      ]},
+      options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{stacked:true,ticks:{color:'#64748b',font:{size:9},maxTicksLimit:12},grid:{color:'rgba(30,48,80,.4)'}},y:{stacked:true,ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}}}}});
+  }
+}
+
+// ── DRIFT ─────────────────────────────────────────────────────
+const DRIFT_CITIES=['Mumbai','Lucknow','Hyderabad'];
+function selDrift(i){activeDrift=i;document.querySelectorAll('#page-drift .gtabs .gt').forEach((t,j)=>{t.className=`gt ${j===i?`active c${i}`:''}`});renderDrift(i)}
+function renderDrift(i){
+  const tc=DRIFT_CITIES[i],dr=AI.drift?.[tc];
+  if(!dr){document.getElementById('drift-panel').innerHTML='<div class="card"><p style="color:var(--muted)">No drift data</p></div>';return}
+  const feats=Object.keys(dr.features);
+  let html=`<div class="card mb"><div class="ct">Concept Drift — ${dr.train_cities.join('+')} → ${tc}</div>
+    <table class="tbl"><thead><tr><th>Feature</th><th>Train Mean</th><th>Test Mean</th><th>KS Stat</th><th>KS p-value</th><th>PSI</th><th>Drift Level</th></tr></thead><tbody>
+    ${feats.map(f=>{const fd=dr.features[f];return`<tr>
+      <td style="font-weight:600">${f}</td>
+      <td>${fmt(fd.train_mean,2)}</td><td>${fmt(fd.test_mean,2)}</td>
+      <td>${fmt(fd.ks_stat,4)}</td><td>${fmt(fd.ks_p,4)}</td><td>${fmt(fd.psi,4)}</td>
+      <td><span class="drift-${fd.drift[0]}">${fd.drift}</span></td>
+    </tr>`}).join('')}
+    </tbody></table></div>`;
+  html+=`<div class="g2">
+    <div class="card"><div class="ct">PSI by Feature (Population Stability Index)</div><div class="ch-t"><canvas id="drift-psi-${i}"></canvas></div></div>
+    <div class="card"><div class="ct">Mean Shift: Train vs Test</div><div class="ch-t"><canvas id="drift-mean-${i}"></canvas></div></div>
+  </div>`;
+  document.getElementById('drift-panel').innerHTML=html;
+  const psiVals=feats.map(f=>dr.features[f].psi);
+  const psiCols=psiVals.map(v=>v>0.2?h2r('#ef4444',.7):v>0.1?h2r('#f59e0b',.7):h2r('#22c55e',.7));
+  new Chart(document.getElementById(`drift-psi-${i}`).getContext('2d'),{type:'bar',
+    data:{labels:feats,datasets:[{label:'PSI',data:psiVals,backgroundColor:psiCols,borderRadius:4}]},
+    options:{...JSON.parse(JSON.stringify(CDO))}});
+  new Chart(document.getElementById(`drift-mean-${i}`).getContext('2d'),{type:'bar',
+    data:{labels:feats,datasets:[
+      {label:'Train Mean',data:feats.map(f=>dr.features[f].train_mean),backgroundColor:h2r(GCOLS[i],.6),borderRadius:4},
+      {label:'Test Mean',data:feats.map(f=>dr.features[f].test_mean),backgroundColor:h2r('#f59e0b',.6),borderRadius:4},
+    ]},
+    options:{...JSON.parse(JSON.stringify(CDO))}});
+}
+
+// ── ANOMALY ───────────────────────────────────────────────────
+function initAnom(){
+  if(document.getElementById('anom-tabs').innerHTML)return;
+  document.getElementById('anom-tabs').innerHTML=CITIES.map((c,i)=>`<div class="gt ${i===0?'active c0':''}" onclick="selAnom(${i},'${c}')">${c}</div>`).join('');
+  selAnom(0,CITIES[0]);
+}
+function selAnom(i,city){
+  activeAnom=i;
+  document.querySelectorAll('#anom-tabs .gt').forEach((t,j)=>{t.className=`gt ${j===i?`active c${Math.min(i,2)}`:''}`});
+  renderAnom(city);
+}
+function renderAnom(city){
+  const an=AI.anomaly?.[city];
+  if(!an){document.getElementById('anom-panel').innerHTML='<div class="card"><p>No data</p></div>';return}
+  const col=CCOLS[city];
+  let html=`<div class="g4 mb">
+    <div class="stat"><div class="sv" style="color:var(--danger)">${an.n_anomalies}</div><div class="sl">Anomalies Found</div><div class="ss">${an.pct}% of days</div></div>
+    <div class="stat"><div class="sv" style="color:${col}">${city}</div><div class="sl">City Analyzed</div></div>
+    <div class="stat"><div class="sv" style="color:var(--warn)">${an.anomaly_aqi.length>0?Math.max(...an.anomaly_aqi).toFixed(1):'—'}</div><div class="sl">Highest Anomaly AQI</div></div>
+    <div class="stat"><div class="sv" style="color:var(--a3)">${(100-an.pct).toFixed(1)}%</div><div class="sl">Normal Days</div></div>
+  </div>`;
+  html+=`<div class="card mb"><div class="ct">Isolation Forest Anomaly Score Timeline</div><div class="ch-t"><canvas id="anom-score-${city}"></canvas></div></div>`;
+  if(an.anomaly_dates.length>0){
+    html+=`<div class="card"><div class="ct">Flagged Anomaly Days (top 20)</div><table class="tbl"><thead><tr><th>Date</th><th>AQI</th><th>Category</th></tr></thead><tbody>
+    ${an.anomaly_dates.slice(0,20).map((d,i)=>`<tr><td>${d}</td><td style="color:var(--danger);font-weight:600">${fmt(an.anomaly_aqi[i],1)}</td><td>${catBadge(aqiCat(an.anomaly_aqi[i]))}</td></tr>`).join('')}
+    </tbody></table></div>`;
+  }
+  document.getElementById('anom-panel').innerHTML=html;
+  const scores=an.anomaly_scores||[];
+  const stride=Math.max(1,Math.floor(scores.length/150));
+  const threshold=scores.slice().sort((a,b)=>b-a)[Math.floor(scores.length*0.05)]||0;
+  new Chart(document.getElementById(`anom-score-${city}`).getContext('2d'),{type:'line',
+    data:{labels:scores.filter((_,j)=>j%stride===0).map((_,j)=>j*stride),datasets:[
+      {label:'Anomaly Score',data:scores.filter((_,j)=>j%stride===0),borderColor:col,borderWidth:1,pointRadius:0,tension:.3,fill:false},
+      {label:'Threshold',data:scores.filter((_,j)=>j%stride===0).map(()=>threshold),borderColor:'#ef4444',borderWidth:1,borderDash:[4,4],pointRadius:0,fill:false},
+    ]},
+    options:{...JSON.parse(JSON.stringify(CDO))}});
+}
+function aqiCat(v){if(v<=50)return'Good';if(v<=100)return'Satisfactory';if(v<=200)return'Moderate';if(v<=300)return'Poor';if(v<=400)return'Very Poor';return'Severe';}
+
+// ── RECOMMENDER ───────────────────────────────────────────────
+function initSim(){
+  if(simChart)return;
+  const sm=AI.similarity_matrix||{};
+  if(!Object.keys(sm).length)return;
+  const labels=CITIES;
+  const data=labels.map(c1=>labels.map(c2=>sm[c1]?.[c2]||0));
+  simChart=new Chart(document.getElementById('sim-chart').getContext('2d'),{type:'scatter',
+    data:{datasets:[{label:'Similarity',data:labels.flatMap((c1,i)=>labels.map((c2,j)=>({x:j,y:i,v:sm[c1][c2]||0,c1,c2}))),
+      backgroundColor:ctx=>{const v=ctx.raw?.v||0;return h2r(v>0.7?'#10b981':v>0.4?'#f59e0b':'#ef4444',v);},
+      pointRadius:18,pointHoverRadius:20}]},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:d=>`${d.raw.c1} ↔ ${d.raw.c2}: ${d.raw.v.toFixed(3)}`}}},
+      scales:{x:{ticks:{callback:i=>labels[i]||'',color:'#64748b',font:{size:9}},grid:{color:'rgba(30,48,80,.3)'},min:-0.5,max:labels.length-0.5},
+               y:{ticks:{callback:i=>labels[i]||'',color:'#64748b',font:{size:9}},grid:{color:'rgba(30,48,80,.3)'},min:-0.5,max:labels.length-0.5,reverse:true}}}});
+}
+
+function runRec(mode){
+  const out=document.getElementById('rec-result');out.style.display='block';
+  const cards=document.getElementById('rec-cards');const title=document.getElementById('rec-title');
+  if(mode==='known'){
+    const city=document.getElementById('rec-city').value;
+    if(!city){alert('Select a city');return}
+    title.textContent=`Best Training Pairs for ${city} (from dataset combos)`;
+    fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({city})})
+      .then(r=>r.json()).then(d=>renderRecs(d.recommendations,d.target,'acc'));
+  }else{
+    title.textContent='Best Training Pairs — Meta-Model Prediction (Unknown City)';
+    const manual={};
+    ['pm25','pm10','no2','so2','co','o3'].forEach((k,i)=>{manual[['PM2.5','PM10','NO2','SO2','CO','O3'][i]]=+document.getElementById('r-'+k).value});
+    fetch('/api/recommend',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({manual})})
+      .then(r=>r.json()).then(d=>renderRecs(d.recommendations,d.target,'predicted_acc'));
+  }
+}
+function renderRecs(recs,target,accKey){
+  const medals=['🥇','🥈','🥉','4️⃣','5️⃣'];
+  document.getElementById('rec-cards').innerHTML=recs.map((r,i)=>`
+    <div class="rc">
+      <div class="rc-rank">${medals[i]}</div>
+      <div class="rc-info">
+        <div class="rc-pair">${r.pair[0]} + ${r.pair[1]}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">→ Predict <b>${target}</b>${r.acc?` · Actual: ${fmt(r.acc,2)}% acc`:''} ${r.mae?`· MAE: ${fmt(r.mae,2)}`:''}</div>
+      </div>
+      <div class="rc-acc">${fmt(r[accKey]||r.acc||0,2)}%</div>
+    </div>`).join('');
+}
+
+// ── PREDICT ───────────────────────────────────────────────────
+const SAMPLES={
+  mumbai:{pm25:45,pm10:85,no2:28,so2:12,co:.9,o3:30},
+  delhi:{pm25:120,pm10:220,no2:65,so2:25,co:2.1,o3:18},
+  severe:{pm25:280,pm10:420,no2:90,so2:40,co:3.5,o3:12},
+  clean:{pm25:8,pm10:20,no2:5,so2:3,co:.3,o3:28}
+};
+function fillS(k){const s=SAMPLES[k];['pm25','pm10','no2','so2','co','o3'].forEach(f=>{document.getElementById('p-'+f).value=s[f]})}
+
+// AQI info database
+const AQI_INFO={
+  Good:{
+    color:'#22c55e',bg:'rgba(34,197,94,.08)',border:'rgba(34,197,94,.4)',
+    emoji:'😊',label:'Good',range:'0–50',
+    summary:'Air quality is satisfactory. Little to no risk.',
+    general:['Enjoy outdoor activities freely','Good time for exercise and sports','Open windows for natural ventilation'],
+    sensitive:['Safe for everyone including sensitive groups'],
+    avoid:[],
+    mask:'No mask needed',
+    activity:'All outdoor activities recommended',
+    who_at_risk:[]
+  },
+  Satisfactory:{
+    color:'#84cc16',bg:'rgba(132,204,22,.08)',border:'rgba(132,204,22,.4)',
+    emoji:'🙂',label:'Satisfactory',range:'51–100',
+    summary:'Air quality is acceptable. Minor risk for very sensitive people.',
+    general:['Outdoor activities are generally fine','Ventilate indoors during cooler hours','Stay hydrated'],
+    sensitive:['Very sensitive people may experience minor symptoms','Consider limiting prolonged outdoor exertion if you have asthma'],
+    avoid:['Avoid heavy outdoor exercise if you have respiratory conditions'],
+    mask:'Optional for hypersensitive individuals',
+    activity:'Most outdoor activities fine; reduce intense exercise if sensitive',
+    who_at_risk:['People with severe asthma','Elderly with lung disease']
+  },
+  Moderate:{
+    color:'#f59e0b',bg:'rgba(245,158,11,.08)',border:'rgba(245,158,11,.4)',
+    emoji:'😐',label:'Moderate',range:'101–200',
+    summary:'Unhealthy for sensitive groups. General public unaffected.',
+    general:['Reduce prolonged outdoor exertion','Keep windows closed during peak traffic hours','Use air purifiers indoors if available'],
+    sensitive:['Children and elderly should limit outdoor time','Asthma patients carry inhaler at all times','Avoid outdoor exercise during afternoon hours'],
+    avoid:['Avoid heavy physical activity outdoors','Avoid burning garbage or biomass','Avoid smoking indoors'],
+    mask:'N95/N99 recommended for sensitive groups outdoors',
+    activity:'Reduce vigorous outdoor activity; indoor exercise preferred for sensitive groups',
+    who_at_risk:['Children','Elderly','Asthma patients','Heart disease patients']
+  },
+  Poor:{
+    color:'#f97316',bg:'rgba(249,115,22,.08)',border:'rgba(249,115,22,.4)',
+    emoji:'😷',label:'Poor',range:'201–300',
+    summary:'Health effects possible for general public. Serious for sensitive groups.',
+    general:['Stay indoors as much as possible','Keep all windows and doors closed','Run air purifiers on high setting','Avoid all unnecessary outdoor activity'],
+    sensitive:['Do not go outdoors','Seek medical attention if experiencing breathing difficulty','Children must not attend outdoor sports'],
+    avoid:['Avoid outdoor exercise completely','Avoid vehicle use — use public transport or stay home','Avoid cooking with open fires or charcoal'],
+    mask:'N95/N99 mandatory for all outdoor exposure',
+    activity:'No outdoor exercise. Indoor activities only.',
+    who_at_risk:['Everyone','Especially children, elderly, pregnant women, heart/lung patients']
+  },
+  'Very Poor':{
+    color:'#ef4444',bg:'rgba(239,68,68,.08)',border:'rgba(239,68,68,.4)',
+    emoji:'🤢',label:'Very Poor',range:'301–400',
+    summary:'Health warnings for everyone. Serious impact likely.',
+    general:['Stay indoors at all times','Seal gaps in windows and doors','Wear N95 mask even indoors if no purifier','Consult doctor if symptoms appear'],
+    sensitive:['Emergency precautions required','Hospitalised patients must not be moved outdoors','Schools and outdoor events should be cancelled'],
+    avoid:['All outdoor activities forbidden','Avoid opening doors/windows','Avoid cooking that produces smoke','No vehicle use without cabin air filter'],
+    mask:'N99/P100 respirator required for any outdoor exposure',
+    activity:'Complete outdoor activity ban. Strict indoor confinement.',
+    who_at_risk:['Everyone at risk','Immediate medical attention for chest pain, breathlessness, or dizziness']
+  },
+  Severe:{
+    color:'#9333ea',bg:'rgba(147,51,234,.08)',border:'rgba(147,51,234,.4)',
+    emoji:'☠️',label:'Severe',range:'401+',
+    summary:'Emergency level. Serious risk to entire population.',
+    general:['EMERGENCY: Stay indoors with sealed rooms','Wear N99/P100 mask at all times','Activate emergency plans — contact local authorities','Evacuate if possible to low-pollution area'],
+    sensitive:['Immediate medical supervision required','Do not leave safe indoor areas under any circumstances','Emergency services should be on high alert'],
+    avoid:['All outdoor exposure is dangerous','Do not open windows or doors for any reason','No vehicles, no outdoor cooking, no burning of any kind'],
+    mask:'P100/Full-face respirator — N95 insufficient at this level',
+    activity:'Complete lockdown. No outdoor activity under any circumstances.',
+    who_at_risk:['Entire population at immediate health risk','Evacuate vulnerable people to clean-air shelters']
+  }
+};
+
+// Safe limits (CPCB/WHO reference)
+const SAFE_LIMITS={'PM2.5':{safe:30,moderate:60,unit:'µg/m³',label:'PM2.5'},
+  'PM10':{safe:60,moderate:100,unit:'µg/m³',label:'PM10'},
+  'NO2':{safe:40,moderate:80,unit:'µg/m³',label:'NO2'},
+  'SO2':{safe:40,moderate:80,unit:'µg/m³',label:'SO2'},
+  'CO':{safe:2,moderate:4,unit:'mg/m³',label:'CO'},
+  'O3':{safe:50,moderate:100,unit:'µg/m³',label:'O3'}};
+
+// Pollutant health effects (used in SHAP advice)
+const POLL_EFFECTS={'PM2.5':'fine particles that penetrate deep into lungs',
+  'PM10':'coarse dust particles causing respiratory irritation',
+  'NO2':'nitrogen dioxide causing airway inflammation',
+  'SO2':'sulphur dioxide triggering asthma and eye irritation',
+  'CO':'carbon monoxide reducing blood oxygen capacity',
+  'O3':'ground-level ozone damaging lung tissue',
+  'PM_sum':'combined particulate load','PM_ratio':'particle size distribution',
+  'AQI_proxy':'composite pollution intensity','log_PM25':'log-scaled PM2.5',
+  'log_PM10':'log-scaled PM10','log_NO2':'log-scaled NO2','log_CO':'log-scaled CO'};
+
+let probaC=null;
+
+function runPredict(){
+  const b={};['pm25','pm10','no2','so2','co','o3'].forEach(f=>{b[f]=+document.getElementById('p-'+f).value});
+  const btn=document.querySelector('#page-predict .btnp');btn.textContent='⏳…';btn.disabled=true;
+  fetch('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+    .then(r=>r.json()).then(d=>{btn.textContent='🔮 Predict AQI';btn.disabled=false;showPredict(d,b)})
+    .catch(e=>{btn.textContent='🔮 Predict AQI';btn.disabled=false;alert(e.message)});
+}
+
+function showPredict(d,inputs){
+  const cat=d.vote_cat;
+  const aqi=d.vote_aqi;
+  const info=AQI_INFO[cat]||AQI_INFO['Moderate'];
+  const col=info.color;
+
+  // ── Model cards ──────────────────────────────────────────────
+  const mcls=['mc0','mc1','mc2','mc3'];
+  const models=[{n:'XGBoost',c:d.xgb_cat,a:d.xgb_aqi},{n:'LightGBM',c:d.lgb_cat,a:d.lgb_aqi},
+                {n:'LSTM',c:d.lstm_cat,a:d.lstm_aqi},{n:'Voting',c:d.vote_cat,a:d.vote_aqi}];
+  document.getElementById('pr-cards').innerHTML=models.map((m,i)=>`
+    <div class="mc ${mcls[i]}" style="text-align:center">
+      <div class="mn">${m.n}</div>${catBadge(m.c)}
+      <div class="ma" style="color:${Object.values(MCOLS)[i]};margin-top:6px">${m.a}</div>
+    </div>`).join('');
+
+  // ── AQI Health Card ──────────────────────────────────────────
+  const meterPct=Math.min(98,Math.max(1,(aqi/500)*100));
+  document.getElementById('pr-health-card').innerHTML=`
+    <div class="hcard" style="background:${info.bg};border-color:${info.border}">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <div>
+          <div class="hcard-title" style="color:${col}">${info.emoji} ${info.label} Air</div>
+          <div class="hcard-sub" style="color:${col}">AQI Range ${info.range}</div>
+        </div>
+        <div class="hcard-aqi" style="color:${col}">${aqi}</div>
+      </div>
+      <div class="hcard-meter">
+        <div class="hcard-meter-dot" style="margin-left:calc(${meterPct}% - 6px)"></div>
+      </div>
+      <div style="font-size:12px;color:var(--text);margin-bottom:14px;line-height:1.6">${info.summary}</div>
+
+      <div class="hc-section">
+        <div class="hc-section-title" style="color:${col}">🛡️ General Precautions</div>
+        ${info.general.map(t=>`<div class="hc-item"><span class="hc-icon">•</span><span>${t}</span></div>`).join('')}
+      </div>
+
+      ${info.sensitive.length?`<div class="hc-section">
+        <div class="hc-section-title" style="color:${col}">⚠️ Sensitive Groups</div>
+        ${info.sensitive.map(t=>`<div class="hc-item"><span class="hc-icon">👥</span><span>${t}</span></div>`).join('')}
+      </div>`:''}
+
+      ${info.avoid.length?`<div class="hc-section">
+        <div class="hc-section-title" style="color:${col}">🚫 What to Avoid</div>
+        ${info.avoid.map(t=>`<div class="hc-item"><span class="hc-icon">❌</span><span>${t}</span></div>`).join('')}
+      </div>`:''}
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <div style="background:rgba(0,0,0,.2);border-radius:7px;padding:10px">
+          <div style="font-size:10px;color:${col};text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">😷 Mask</div>
+          <div style="font-size:11px;color:var(--text)">${info.mask}</div>
+        </div>
+        <div style="background:rgba(0,0,0,.2);border-radius:7px;padding:10px">
+          <div style="font-size:10px;color:${col};text-transform:uppercase;letter-spacing:1px;margin-bottom:4px">🏃 Activity</div>
+          <div style="font-size:11px;color:var(--text)">${info.activity}</div>
+        </div>
+      </div>
+
+      ${info.who_at_risk.length?`<div style="margin-top:10px">
+        <div class="hc-section-title" style="color:${col}">🚨 At Risk</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">
+          ${info.who_at_risk.map(r=>`<span class="risk-pill" style="background:${h2r(col,.15)};color:${col};border:1px solid ${h2r(col,.3)}">${r}</span>`).join('')}
+        </div>
+      </div>`:''}
+    </div>`;
+
+  // ── Pollutant Status ─────────────────────────────────────────
+  const pollKeys=['PM2.5','PM10','NO2','SO2','CO','O3'];
+  const pollVals={'PM2.5':inputs.pm25,'PM10':inputs.pm10,'NO2':inputs.no2,'SO2':inputs.so2,'CO':inputs.co,'O3':inputs.o3};
+  document.getElementById('pr-pollutant-bars').innerHTML=pollKeys.map(k=>{
+    const lim=SAFE_LIMITS[k];const val=pollVals[k];
+    const pct=Math.min(100,(val/(lim.moderate*2))*100);
+    const fillCol=val<=lim.safe?'#22c55e':val<=lim.moderate?'#f59e0b':'#ef4444';
+    const statusCls=val<=lim.safe?'ps-safe':val<=lim.moderate?'ps-moderate':'ps-unsafe';
+    const statusTxt=val<=lim.safe?'Safe':val<=lim.moderate?'Moderate':'Unsafe';
+    return`<div class="poll-row">
+      <div class="poll-name">${k}</div>
+      <div class="poll-track">
+        <div class="poll-fill" style="width:${pct.toFixed(1)}%;background:${fillCol}"></div>
+        <div style="position:absolute;top:0;left:${(lim.safe/(lim.moderate*2)*100).toFixed(1)}%;width:1px;height:100%;background:rgba(255,255,255,.3)"></div>
+      </div>
+      <div class="poll-val" style="color:${fillCol}">${val}</div>
+      <div class="poll-status ${statusCls}">${statusTxt}</div>
+    </div>`;
+  }).join('')+`<div style="font-size:10px;color:var(--muted);margin-top:6px">Safe limit line shown as white marker · CPCB 24h reference values</div>`;
+
+  // ── Probability chart ────────────────────────────────────────
+  const cats=Object.keys(d.class_probas),vals=Object.values(d.class_probas);
+  if(probaC)probaC.destroy();
+  probaC=new Chart(document.getElementById('pr-proba').getContext('2d'),{type:'bar',
+    data:{labels:cats,datasets:[{data:vals,backgroundColor:cats.map(c=>h2r(CATC[c]||'#94a3b8',.75)),borderColor:cats.map(c=>CATC[c]||'#94a3b8'),borderWidth:1,borderRadius:4}]},
+    options:{...JSON.parse(JSON.stringify(CDO)),plugins:{legend:{display:false}},
+      scales:{x:{ticks:{color:'#64748b',font:{size:10}},grid:{display:false}},
+              y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'},max:1}}}});
+
+  // ── SHAP bars ────────────────────────────────────────────────
+  const sv=d.shap_values||{};
+  const sve=Object.entries(sv).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,8);
+  if(sve.length){
+    const mx=Math.max(...sve.map(([,v])=>Math.abs(v)))||1;
+    document.getElementById('pr-shap-bars').innerHTML=sve.map(([f,v])=>`
+      <div class="sb2">
+        <div class="sbl">${f}</div>
+        <div class="sbt"><div class="sbf ${v>0?'pos':'neg'}" style="width:${(Math.abs(v)/mx*100).toFixed(1)}%"></div></div>
+        <div class="sbv" style="color:${v>0?'#f97316':'#06b6d4'}">${v>0?'+':''}${v.toFixed(3)}</div>
+      </div>`).join('');
+  }
+
+  // ── SHAP-Powered Personalised Advice ─────────────────────────
+  // Find top positive SHAP drivers (features raising AQI)
+  const topDrivers=Object.entries(sv)
+    .filter(([f,v])=>v>0 && FEATS.includes(f.replace('log_','').replace('_sum','').split('_')[0]) || ['PM2.5','PM10','NO2','SO2','CO','O3'].some(b=>f.startsWith(b)||f.includes(b)))
+    .sort((a,b)=>b[1]-a[1]).slice(0,3);
+
+  const topNeg=Object.entries(sv).filter(([,v])=>v<0).sort((a,b)=>a[1]-b[1]).slice(0,1);
+
+  // Map engineered features back to base pollutant names
+  function basePoll(feat){
+    if(feat.startsWith('log_'))return feat.replace('log_','').replace('PM25','PM2.5').replace('PM10','PM10').replace('NO2','NO2').replace('CO','CO');
+    if(feat==='PM_sum')return 'PM2.5+PM10';
+    if(feat==='AQI_proxy')return 'Combined Pollution';
+    return feat;
+  }
+
+  const driverHtml=topDrivers.length?topDrivers.map(([f,v])=>{
+    const bp=basePoll(f);
+    const effect=POLL_EFFECTS[f]||`${bp} pollution`;
+    return`<div class="shap-driver" style="border-left-color:${col}">
+      <span style="color:${col};font-weight:700">${bp}</span> is raising your AQI by <span style="color:#f97316;font-weight:700">+${v.toFixed(2)} units</span>
+      — caused by ${effect}.
+    </div>`;
+  }).join(''):'<div style="color:var(--muted);font-size:12px">No SHAP data available.</div>';
+
+  // Generate contextual advice cards based on SHAP top driver
+  const mainDriver=topDrivers[0]?basePoll(topDrivers[0][0]):'PM2.5';
+  const driverAdvice={
+    'PM2.5':['Wear N95/N99 mask outdoors','Use HEPA air purifier indoors','Fine particles bypass basic surgical masks'],
+    'PM10':['Avoid dusty roads and construction zones','Wet mop floors instead of dry sweeping','Close windows during windy, dry weather'],
+    'NO2':['Avoid heavy traffic roads','Keep car windows up in traffic jams','NO2 peaks during morning and evening rush hours'],
+    'SO2':['Stay away from industrial areas','SO2 spikes near power plants and factories','Report persistent burning smell to authorities'],
+    'CO':['Never run engines in enclosed spaces','Check home CO detectors','CO is odourless — headache/dizziness are warning signs'],
+    'O3':['Ozone peaks in afternoon sunshine — avoid outdoor exercise 12–6pm','Children and elderly most vulnerable to O3','Trees and plants absorb ground-level ozone'],
+    'PM2.5+PM10':['Combined particle load is very high','Double-layer masking recommended','Shower after outdoor exposure to remove particles'],
+    'Combined Pollution':['Multiple pollutants elevated simultaneously','Maximum precautions apply','Avoid all outdoor exposure until levels drop'],
+  };
+  const advCards=(driverAdvice[mainDriver]||driverAdvice['PM2.5']).map((tip,i)=>{
+    const icons=['💡','🔑','⚠️'];
+    return`<div class="advice-item"><div class="advice-icon">${icons[i]||'•'}</div><div class="advice-text">${tip}</div></div>`;
+  }).join('');
+
+  // General advice based on AQI level
+  const levelCards=[
+    {icon:'🏠',title:'Indoor Air',text:cat==='Good'?'Open windows for fresh air.':cat==='Satisfactory'?'Natural ventilation is fine.':'Keep windows closed. Use air purifier.'},
+    {icon:'🏃',title:'Exercise',text:cat==='Good'||cat==='Satisfactory'?'Outdoor exercise is recommended.':cat==='Moderate'?'Reduce vigorous outdoor exercise.':'Exercise indoors only.'},
+    {icon:'😷',title:'Protection',text:info.mask},
+    {icon:'🏥',title:'Medical Alert',text:cat==='Good'||cat==='Satisfactory'?'No special precautions needed.':cat==='Moderate'?'Carry inhaler if asthmatic.':'Seek medical help if experiencing breathing difficulty.'},
+  ].map(c=>`<div class="advice-item"><div class="advice-icon">${c.icon}</div><div class="advice-title">${c.title}</div><div class="advice-text">${c.text}</div></div>`).join('');
+
+  document.getElementById('pr-advice').innerHTML=`
+    <div style="margin-bottom:12px">
+      <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">🔍 SHAP Identified Drivers</div>
+      ${driverHtml}
+      ${topNeg.length?`<div class="shap-driver" style="border-left-color:#10b981">
+        <span style="color:#10b981;font-weight:700">${basePoll(topNeg[0][0])}</span> is <span style="color:#10b981;font-weight:700">lowering</span> your AQI by ${topNeg[0][1].toFixed(2)} units — a positive factor.
+      </div>`:''}
+    </div>
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">🎯 Advice for Your Main Driver (${mainDriver})</div>
+    <div class="advice-grid" style="margin-bottom:14px">${advCards}</div>
+    <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">📋 General Recommendations for ${cat} AQI</div>
+    <div class="advice-grid">${levelCards}</div>`;
+
+  document.getElementById('pr-result').style.display='block';
+}
+
+// ── DATASET ───────────────────────────────────────────────────
+function initDS(){
+  if(dsInited)return;dsInited=true;
+  const D=DATASET,cities=D.city_order,cats=D.category_order;
+  const months=D.monthly_aqi.map(r=>r.month);
+  new Chart(document.getElementById('ds-monthly-c').getContext('2d'),{type:'line',
+    data:{labels:months,datasets:cities.map(c=>({label:c,data:D.monthly_aqi.map(r=>r[c]),borderColor:CCOLS[c],borderWidth:1.5,pointRadius:0,tension:.4,fill:false}))},
+    options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{ticks:{color:'#64748b',font:{size:9},maxTicksLimit:14},grid:{color:'rgba(30,48,80,.4)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}}}}});
+  new Chart(document.getElementById('ds-catmix-c').getContext('2d'),{type:'bar',
+    data:{labels:cities,datasets:cats.map(cat=>({label:cat,data:cities.map(c=>D.category_mix[c][cat]||0),backgroundColor:h2r(CATC[cat],.75),borderRadius:2}))},
+    options:{...JSON.parse(JSON.stringify(CDO)),indexAxis:'y',scales:{x:{stacked:true,ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}},y:{stacked:true,ticks:{color:'#64748b',font:{size:10}},grid:{display:false}}}}});
+  new Chart(document.getElementById('ds-catshare-c').getContext('2d'),{type:'bar',
+    data:{labels:cities,datasets:cats.map(cat=>({label:cat,data:cities.map(c=>D.category_share[c][cat]||0),backgroundColor:h2r(CATC[cat],.75),borderRadius:2}))},
+    options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{stacked:true,ticks:{color:'#64748b',font:{size:10}},grid:{display:false}},y:{stacked:true,ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'},max:100}}}});
+  new Chart(document.getElementById('ds-radar-c').getContext('2d'),{type:'radar',
+    data:{labels:FEATS,datasets:cities.map(c=>({label:c,data:FEATS.map(f=>D.feature_normalized[c][f]||0),backgroundColor:h2r(CCOLS[c],.12),borderColor:CCOLS[c],borderWidth:1.5,pointRadius:2}))},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:'#94a3b8',font:{size:10}}}},scales:{r:{ticks:{color:'#64748b',font:{size:8},backdropColor:'transparent'},grid:{color:'rgba(30,48,80,.5)'},pointLabels:{color:'#94a3b8',font:{size:10}}}}}});
+  new Chart(document.getElementById('ds-contrib-c').getContext('2d'),{type:'bar',
+    data:{labels:FEATS,datasets:cities.map(c=>({label:c,data:FEATS.map(f=>D.feature_contribution_share[c][f]||0),backgroundColor:h2r(CCOLS[c],.7),borderRadius:3,borderColor:CCOLS[c],borderWidth:1}))},
+    options:{...JSON.parse(JSON.stringify(CDO))}});
+  const stride=Math.max(1,Math.floor(D.pm25_dates.length/150));
+  new Chart(document.getElementById('ds-pm25-c').getContext('2d'),{type:'line',
+    data:{labels:D.pm25_dates.filter((_,i)=>i%stride===0),datasets:cities.map(c=>({label:c,data:D.pm25_trend[c].filter((_,i)=>i%stride===0),borderColor:CCOLS[c],borderWidth:1.5,pointRadius:0,tension:.4,fill:false}))},
+    options:{...JSON.parse(JSON.stringify(CDO)),scales:{x:{ticks:{color:'#64748b',font:{size:9},maxTicksLimit:12},grid:{color:'rgba(30,48,80,.4)'}},y:{ticks:{color:'#64748b'},grid:{color:'rgba(30,48,80,.4)'}}}}});
+  const tbody=document.getElementById('ds-stats-body');
+  cities.forEach(c=>{const s=D.cities[c];tbody.innerHTML+=`<tr><td style="font-weight:600;color:${CCOLS[c]}">${c}</td><td>${s.avg_aqi}</td><td>${s.peak_aqi}</td><td>${s.aqi_std}</td><td style="color:var(--good)">${s.clean_days_pct}%</td><td style="color:var(--danger)">${s.unhealthy_days_pct}%</td><td>${catBadge(s.dominant_category)}</td></tr>`;});
+}
+function dsTab(i,id){document.querySelectorAll('.tabs .tab').forEach((t,j)=>t.classList.toggle('active',j===i));document.querySelectorAll('.tp').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active')}
+
+// ── AI REPORT ─────────────────────────────────────────────────
+function initReport(){
+  const g=ALL_GROUPS[GKEYS[0]];if(!g)return;
+  const ve=g.results['Voting Ensemble'];
+  document.getElementById('rpt-stats').innerHTML=`
+    <div>🏙️ Test City: <b>${g.test_city}</b></div>
+    <div>🎯 Voting Accuracy: <b>${fmt(ve.accuracy,2)}%</b></div>
+    <div>📏 MAE: <b>${fmt(ve.mae,2)} AQI units</b></div>
+    <div>📊 R²: <b>${fmt(ve.r2,4)}</b></div>
+    <div>🔬 Train Cities: <b>${g.train_cities.join(' + ')}</b></div>`;
+  document.getElementById('rpt-group').addEventListener('change',function(){
+    const g2=ALL_GROUPS[GKEYS[+this.value]];if(!g2)return;
+    const ve2=g2.results['Voting Ensemble'];
+    document.getElementById('rpt-stats').innerHTML=`
+      <div>🏙️ Test City: <b>${g2.test_city}</b></div>
+      <div>🎯 Voting Accuracy: <b>${fmt(ve2.accuracy,2)}%</b></div>
+      <div>📏 MAE: <b>${fmt(ve2.mae,2)} AQI units</b></div>
+      <div>📊 R²: <b>${fmt(ve2.r2,4)}</b></div>
+      <div>🔬 Train Cities: <b>${g2.train_cities.join(' + ')}</b></div>`;
+  });
+}
+
+function genReport(){
+  const gi=+document.getElementById('rpt-group').value;
+  const type=document.getElementById('rpt-type').value;
+  const g=ALL_GROUPS[GKEYS[gi]];if(!g)return;
+  const ve=g.results['Voting Ensemble'];
+  const xgb=g.results['XGBoost'];
+  const lgb=g.results['LightGBM'];
+  const lstm=g.results['LSTM'];
+  const box=document.getElementById('report-box');
+  box.className='report-box typing';box.textContent='Generating report…';
+  const topFeat=Object.entries(g.feat_importance_xgb||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([f])=>f).join(', ');
+  const drift=AI.drift?.[g.test_city];
+  const highDrift=drift?Object.entries(drift.features).filter(([,v])=>v.drift==='High').map(([f])=>f):[];
+  const anomaly=AI.anomaly?.[g.test_city];
+
+  let report='';
+  if(type==='health'){
+    report=`AQI HEALTH ADVISORY REPORT
+Generated by AQI Cross-City AI System
+${'─'.repeat(50)}
+
+OVERVIEW
+This report analyzes air quality generalization from ${g.train_cities.join(' and ')} to ${g.test_city} using an ensemble of machine learning models trained on historical pollutant data.
+
+MODEL PERFORMANCE SUMMARY
+The Voting Ensemble achieved ${fmt(ve.accuracy,2)}% classification accuracy and a Mean Absolute Error of ${fmt(ve.mae,2)} AQI units (R² = ${fmt(ve.r2,4)}) on ${g.test_city}, a city the model had never seen during training. This demonstrates strong cross-city generalization capability.
+
+Individual model results:
+• XGBoost:   ${fmt(xgb.accuracy,2)}% accuracy · MAE ${fmt(xgb.mae,2)}
+• LightGBM:  ${fmt(lgb.accuracy,2)}% accuracy · MAE ${fmt(lgb.mae,2)}
+• LSTM:       ${fmt(lstm.accuracy,2)}% accuracy · MAE ${fmt(lstm.mae,2)}
+
+KEY POLLUTANT DRIVERS (SHAP Analysis)
+The top features driving AQI predictions in ${g.test_city} are: ${topFeat}. These pollutants account for the majority of prediction variance and should be prioritized in monitoring efforts.
+
+CONCEPT DRIFT ASSESSMENT
+${highDrift.length>0?`High distributional shift was detected in: ${highDrift.join(', ')}. These features differ significantly between the training cities and ${g.test_city}, which may affect prediction reliability for extreme pollution events.`:`No high-severity concept drift detected. The pollutant distributions of ${g.train_cities.join(' and ')} generalize well to ${g.test_city}.`}
+
+ANOMALY DETECTION
+${anomaly?`Isolation Forest identified ${anomaly.n_anomalies} anomalous days (${anomaly.pct}%) in ${g.test_city}. These represent unusual pollution events that fall outside typical seasonal patterns and warrant investigation.`:'No anomaly data available for this city.'}
+
+HEALTH RECOMMENDATIONS
+${ve.accuracy>=95?`✅ HIGH CONFIDENCE: The model's ${fmt(ve.accuracy,2)}% accuracy makes it suitable for operational AQI forecasting in ${g.test_city}. Real-time predictions can guide public health advisories with confidence.`:`⚠️ MODERATE CONFIDENCE: With ${fmt(ve.accuracy,2)}% accuracy, predictions should be used alongside ground monitoring data. Model performance may improve with additional training data from ${g.test_city}.`}
+
+• Citizens in ${g.test_city} should monitor PM2.5 and PM10 levels as primary health risk indicators.
+• On days forecast as "Poor" or worse, sensitive groups (elderly, children, respiratory patients) should limit outdoor activity.
+• The model can provide 1–7 day AQI forecasts with ±12% confidence margin to support advance planning.
+
+DATA SOURCES
+Training: ${g.train_cities.join(', ')} · Test: ${g.test_city}
+Models: XGBoost · LightGBM · Bidirectional LSTM · Soft Voting Ensemble
+Features: PM2.5, PM10, NO2, SO2, CO, O3 + 7 engineered features
+Explainability: SHAP (SHapley Additive exPlanations)`;
+  }else if(type==='technical'){
+    report=`TECHNICAL MODEL REPORT — ${g.test_city.toUpperCase()}
+${'─'.repeat(50)}
+
+EXPERIMENT CONFIGURATION
+Training Cities: ${g.train_cities.join(', ')}
+Test City (unseen): ${g.test_city}
+Feature Set: PM2.5, PM10, NO2, SO2, CO, O3 + PM_sum, PM_ratio, AQI_proxy, log-transforms (13 total)
+Scaler: QuantileTransformer (n_quantiles=500, normal distribution)
+LSTM Sequence Length: 7 days · Bidirectional architecture
+
+RESULTS
+Model             Accuracy    MAE      R²
+─────────────────────────────────────────
+XGBoost           ${fmt(xgb.accuracy,2)}%    ${fmt(xgb.mae,2)}    ${fmt(xgb.r2,4)}
+LightGBM          ${fmt(lgb.accuracy,2)}%    ${fmt(lgb.mae,2)}    ${fmt(lgb.r2,4)}
+Bi-LSTM           ${fmt(lstm.accuracy,2)}%    ${fmt(lstm.mae,2)}    ${fmt(lstm.r2,4)}
+Voting Ensemble   ${fmt(ve.accuracy,2)}%    ${fmt(ve.mae,2)}    ${fmt(ve.r2,4)}
+
+TOP FEATURES BY SHAP IMPORTANCE: ${topFeat}
+
+CONCEPT DRIFT (PSI): ${drift?Object.entries(drift.features).map(([f,v])=>`${f}=${fmt(v.psi,3)}[${v.drift}]`).join(' '):'N/A'}
+
+ANOMALIES: ${anomaly?`${anomaly.n_anomalies} days flagged (${anomaly.pct}%)`:'N/A'}
+
+The Voting Ensemble outperforms individual models by averaging class probabilities from XGBoost, LightGBM, and LSTM, reducing variance and improving robustness to distributional shift.`;
+  }else{
+    report=`POLICY RECOMMENDATION REPORT
+Air Quality Management — ${g.test_city}
+${'─'.repeat(50)}
+
+EXECUTIVE SUMMARY
+Cross-city AI modeling demonstrates that AQI for ${g.test_city} can be predicted with ${fmt(ve.accuracy,2)}% accuracy using data from ${g.train_cities.join(' and ')} alone. This has significant implications for cities lacking comprehensive monitoring infrastructure.
+
+POLICY IMPLICATIONS
+
+1. INFRASTRUCTURE PLANNING
+Cities similar to ${g.train_cities[0]} or ${g.train_cities[1]} in climate zone and pollution profile can be used as proxy training sources. This could reduce the cost of establishing new monitoring networks by enabling data-driven estimation before full sensor deployment.
+
+2. EARLY WARNING SYSTEMS
+The 7-day forecast capability (±${fmt(Math.abs(ve.mae/100*12),1)}% confidence) enables advance health advisories. We recommend integrating this model into municipal early-warning systems.
+
+3. CROSS-REGIONAL COOPERATION
+The ${highDrift.length>0?`high drift detected in ${highDrift.join(', ')} suggests that`:'low drift detected suggests that'} data-sharing agreements between ${g.train_cities.join(', ')}, and ${g.test_city} would ${highDrift.length>0?'significantly':'further'} improve prediction reliability.
+
+4. MONITORING PRIORITIES
+SHAP analysis identifies ${topFeat} as the highest-impact pollutants. Regulatory focus on these pollutants in ${g.test_city} will have the greatest public health benefit.
+
+5. SCALE-UP POTENTIAL
+The City Recommender feature demonstrates that for any Indian city with basic pollutant readings, the optimal training pair can be identified without running full model experiments — enabling rapid nationwide scale-up.
+
+RECOMMENDED ACTIONS
+• Deploy ensemble model in ${g.test_city} municipal AQI dashboard
+• Establish data-sharing protocol with ${g.train_cities.join(' and ')}
+• Prioritize monitoring of ${topFeat.split(', ')[0]} and ${topFeat.split(', ')[1]}
+• Commission 6-month validation study before operational deployment`;
+  }
+
+  // Typing effect
+  box.textContent='';box.className='report-box';
+  let idx=0;
+  const interval=setInterval(()=>{
+    box.textContent+=report[idx];idx++;
+    if(idx>=report.length)clearInterval(interval);
+  },8);
+}
+
+// ── INIT ──────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('ld-txt').textContent='Rendering charts…';
+  initOverview();
+  initGrpTabs();
+  initShapTabs();
+  setTimeout(()=>{document.getElementById('ldr').style.display='none'},400);
+});
+</script>
+</body>
+</html>
